@@ -1,0 +1,4 @@
+# Project toolchain.
+[tools]
+go = "1.26"
+node = "22"
