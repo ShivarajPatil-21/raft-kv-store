@@ -1,0 +1,8 @@
+.git
+kvnode
+*.log
+*.test
+*.out
+coverage.*
+frontend/node_modules
+backend/internal/webui/dist/assets
