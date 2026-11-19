@@ -153,7 +153,10 @@ type Node struct {
 	nextIndex  []uint64
 	matchIndex []uint64
 
+	// lastActivity and timeout form the election timer: an election is due once
+	// timeout has passed since lastActivity. Guards: n.mu.
 	lastActivity time.Time
+	timeout      time.Duration
 	now          func() time.Time
 	rand         *rand.Rand
 
@@ -274,7 +277,7 @@ func (n *Node) persistTruncateLocked(index uint64) {
 // Start launches the node's run loop.
 func (n *Node) Start() {
 	n.mu.Lock()
-	n.lastActivity = n.now()
+	n.resetElectionTimerLocked()
 	interval := n.cfg.HeartbeatInterval
 	if interval <= 0 {
 		interval = 100 * time.Millisecond
@@ -385,8 +388,7 @@ func (n *Node) tickFunc() {
 	now := n.now()
 	n.mu.Lock()
 	role := n.role
-	deadline := n.electionTimeout()
-	overdue := now.Sub(n.lastActivity) >= deadline
+	overdue := now.Sub(n.lastActivity) >= n.timeout
 	n.mu.Unlock()
 
 	switch role {
@@ -406,6 +408,14 @@ func (n *Node) electionTimeout() time.Duration {
 		return n.cfg.ElectionTimeoutMin
 	}
 	return n.cfg.ElectionTimeoutMin + time.Duration(n.rand.Int64N(int64(span)))
+}
+
+// resetElectionTimerLocked restarts the election timer with a freshly drawn
+// timeout. The timeout is drawn once per reset, not on every tick: redrawing it
+// each tick would make it fire close to the minimum. Caller must hold n.mu.
+func (n *Node) resetElectionTimerLocked() {
+	n.lastActivity = n.now()
+	n.timeout = n.electionTimeout()
 }
 
 // majority is the number of votes/confirmations needed from a cluster of
@@ -428,6 +438,8 @@ func (n *Node) runElection() {
 	n.role = Candidate
 	n.votedFor = n.id
 	n.leaderID = ""
+	// Give this election a full timeout to finish before starting another (§5.2).
+	n.resetElectionTimerLocked()
 	n.persistHardStateLocked()
 	args := RequestVoteArgs{
 		Term:         term,
@@ -524,7 +536,7 @@ func (n *Node) becomeFollowerLocked(term uint64) {
 	n.term = term
 	n.votedFor = ""
 	n.leaderID = ""
-	n.lastActivity = n.now()
+	n.resetElectionTimerLocked()
 	n.persistHardStateLocked()
 }
 
@@ -545,7 +557,7 @@ func (n *Node) HandleRequestVote(args RequestVoteArgs) RequestVoteReply {
 	if n.votedFor == "" || n.votedFor == args.CandidateID {
 		if n.candidateLogUpToDateLocked(args) {
 			n.votedFor = args.CandidateID
-			n.lastActivity = n.now()
+			n.resetElectionTimerLocked()
 			n.persistHardStateLocked()
 			return RequestVoteReply{Term: n.term, VoteGranted: true}
 		}

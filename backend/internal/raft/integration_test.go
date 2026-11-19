@@ -115,10 +115,12 @@ func openPersistentNode(t *testing.T, id, dir string, peers []Peer, threshold ui
 	t.Helper()
 	store := kv.New()
 	cfg := Config{
-		ID:                 id,
-		Peers:              peers,
-		ElectionTimeoutMin: 25 * time.Millisecond,
-		ElectionTimeoutMax: 80 * time.Millisecond,
+		ID:    id,
+		Peers: peers,
+		// Wider than the in-memory cluster: these nodes fsync while handling
+		// RPCs, and a slow disk must not look like a dead leader.
+		ElectionTimeoutMin: 150 * time.Millisecond,
+		ElectionTimeoutMax: 300 * time.Millisecond,
 		HeartbeatInterval:  10 * time.Millisecond,
 		Storage:            NewFileStorage(dir),
 		SnapshotThreshold:  threshold,

@@ -512,3 +512,22 @@ func TestThreeNodeClusterElectsLeader(t *testing.T) {
 		return true
 	})
 }
+
+// A candidate must wait a full election timeout before starting another
+// election; without the reset it bumps the term again on the very next tick.
+func TestElectionRestartsTimer(t *testing.T) {
+	n := NewNode(Config{
+		ID:                 "n1",
+		Peers:              []Peer{{ID: "n2"}, {ID: "n3"}},
+		ElectionTimeoutMin: time.Hour,
+		ElectionTimeoutMax: 2 * time.Hour,
+	}, newClusterTransport()) // no reachable peers, so the election is lost
+	n.lastActivity = n.now().Add(-3 * time.Hour)
+
+	n.tickFunc()
+	n.tickFunc()
+
+	if term := n.Status().Term; term != 1 {
+		t.Fatalf("term = %d after two ticks, want 1", term)
+	}
+}

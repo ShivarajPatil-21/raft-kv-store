@@ -81,7 +81,7 @@ func (n *Node) HandleInstallSnapshot(args InstallSnapshotArgs) InstallSnapshotRe
 	// reset the election timer even when the term is unchanged.
 	n.role = Follower
 	n.leaderID = args.LeaderID
-	n.lastActivity = n.now()
+	n.resetElectionTimerLocked()
 
 	// Ignore a snapshot we already have (or one the log already covers).
 	if args.LastIncludedIndex <= n.lastIncludedIndex {

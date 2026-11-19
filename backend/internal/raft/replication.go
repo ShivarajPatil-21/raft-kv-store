@@ -18,7 +18,7 @@ func (n *Node) HandleAppendEntries(args AppendEntriesArgs) AppendEntriesReply {
 	}
 	n.role = Follower
 	n.leaderID = args.LeaderID
-	n.lastActivity = n.now()
+	n.resetElectionTimerLocked()
 
 	// Consistency check: we must have stored an entry matching the leader's
 	// prev position.
