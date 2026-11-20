@@ -13,8 +13,7 @@ func (n *Node) HandleAppendEntries(args AppendEntriesArgs) AppendEntriesReply {
 		return AppendEntriesReply{Term: n.term, Success: false}
 	}
 	if args.Term > n.term {
-		n.term = args.Term
-		n.votedFor = ""
+		n.becomeFollowerLocked(args.Term)
 	}
 	n.role = Follower
 	n.leaderID = args.LeaderID

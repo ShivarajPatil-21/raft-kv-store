@@ -531,3 +531,23 @@ func TestElectionRestartsTimer(t *testing.T) {
 		t.Fatalf("term = %d after two ticks, want 1", term)
 	}
 }
+
+// A term learned from a heartbeat must be on disk before the node replies, or a
+// restart would take it back to an older term (§5.1).
+func TestAppendEntriesPersistsNewTerm(t *testing.T) {
+	dir := t.TempDir()
+	n, err := Open(Config{ID: "n1", Storage: NewFileStorage(dir)}, nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+
+	n.HandleAppendEntries(AppendEntriesArgs{Term: 5, LeaderID: "n2"})
+
+	hard, _, err := NewFileStorage(dir).Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if hard.Term != 5 {
+		t.Fatalf("persisted term = %d, want 5", hard.Term)
+	}
+}
